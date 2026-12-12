@@ -2,157 +2,43 @@
 
 from __future__ import annotations
 
-import json
-
 from openai import AsyncOpenAI
 
-from app.services.ai_service import (
-    AIService,
-    EvaluationResult,
-    GeneratedQuestion,
-)
+from app.services import prompts
+from app.services.ai_service import AIService, parse_json
 
 
 class OpenAIService(AIService):
-    def __init__(self, *, api_key: str, model: str) -> None:
-        self.client = AsyncOpenAI(api_key=api_key)
+    name = "openai"
+
+    def __init__(self, *, api_key: str, model: str, **kwargs) -> None:
+        super().__init__(**kwargs)
+        # Retries are handled by AIService; disable the SDK's own to avoid multiplying them.
+        self.client = AsyncOpenAI(api_key=api_key, max_retries=0)
         self.model = model
 
-    async def generate_questions(
-        self,
-        *,
-        role: str,
-        topic: str | None = None,
-        count: int = 5,
-        difficulty: str = "medium",
-    ) -> list[GeneratedQuestion]:
-
-        prompt = f"""
-You are an expert technical interviewer.
-
-Generate {count} interview questions for a candidate applying for the role:
-{role}
-
-Difficulty:
-{difficulty}
-
-Topic:
-{topic or "General"}
-
-Return ONLY valid JSON in this format:
-
-{{
-    "questions": [
-        {{
-            "content": "Question text",
-            "order": 1
-        }}
-    ]
-}}
-
-Rules:
-- Generate exactly {count} questions.
-- Questions should be relevant to the role.
-- Match the requested difficulty.
-- Avoid duplicate questions.
-- The order must start at 1.
-"""
-
+    async def _complete(self, *, system: str, prompt: str, temperature: float) -> dict:
         response = await self.client.chat.completions.create(
             model=self.model,
             messages=[
-                {
-                    "role": "system",
-                    "content": "You generate structured interview questions.",
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
             ],
-            temperature=0.7,
+            temperature=temperature,
+            response_format={"type": "json_object"},
+        )
+        return parse_json(response.choices[0].message.content)
+
+    async def _generate_raw(self, *, role, topic, count, difficulty) -> dict:
+        return await self._complete(
+            system=prompts.GENERATE_SYSTEM,
+            prompt=prompts.generate_prompt(role=role, topic=topic, count=count, difficulty=difficulty),
+            temperature=0.8,
         )
 
-        content = response.choices[0].message.content
-
-        if not content:
-            raise RuntimeError("OpenAI returned an empty response")
-
-        try:
-            data = json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(
-                "OpenAI returned invalid JSON for question generation"
-            ) from exc
-
-        return [
-            GeneratedQuestion.model_validate(question)
-            for question in data["questions"]
-        ]
-
-    async def evaluate_answer(
-        self,
-        *,
-        question: str,
-        answer: str,
-        role: str | None = None,
-    ) -> EvaluationResult:
-
-        prompt = f"""
-You are an expert interview evaluator.
-
-Evaluate the following interview answer.
-
-Role:
-{role or "Not specified"}
-
-Question:
-{question}
-
-Candidate Answer:
-{answer}
-
-Return ONLY valid JSON in this exact format:
-
-{{
-    "content": "Overall evaluation of the answer",
-    "score": 8,
-    "strengths": "What the candidate did well",
-    "improvements": "What the candidate should improve"
-}}
-
-Rules:
-- score must be an integer from 0 to 10.
-- Evaluate relevance, clarity, technical correctness,
-  structure, and completeness.
-- Give specific and constructive feedback.
-"""
-
-        response = await self.client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are an expert interview answer evaluator.",
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
-            ],
+    async def _evaluate_raw(self, *, question, answer, role) -> dict:
+        return await self._complete(
+            system=prompts.EVALUATE_SYSTEM,
+            prompt=prompts.evaluate_prompt(question=question, answer=answer, role=role),
             temperature=0.3,
         )
-
-        content = response.choices[0].message.content
-
-        if not content:
-            raise RuntimeError("OpenAI returned an empty response")
-
-        try:
-            data = json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(
-                "OpenAI returned invalid JSON for answer evaluation"
-            ) from exc
-
-        return EvaluationResult.model_validate(data)

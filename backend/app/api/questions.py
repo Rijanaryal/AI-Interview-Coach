@@ -1,154 +1,120 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from __future__ import annotations
 
-from app.api.interviews import get_owned_interview
-from app.core.database import get_db
-from app.core.security import get_current_user
-from app.models.question import Question
-from app.models.user import User
-from app.schemas.question import (
+from fastapi import APIRouter, Depends, status
+
+from app.api.deps import CurrentUser, DbSession, ai_rate_limit
+from app.models import Answer, Question
+from app.schemas import (
+    AnswerUpsert,
     QuestionCreate,
+    QuestionDetail,
     QuestionGenerateRequest,
-    QuestionResponse,
     QuestionUpdate,
 )
-from app.services.question_service import generate_questions_for_interview
+from app.services import interview_service as svc
 
-router = APIRouter(
-    prefix="/interviews/{interview_id}/questions",
-    tags=["questions"],
-)
+router = APIRouter(prefix="/interviews/{interview_id}/questions", tags=["questions"])
 
 
-def get_owned_question(
-    interview_id: int,
-    question_id: int,
-    db: Session,
-    current_user: User,
-) -> Question:
-    get_owned_interview(interview_id, db, current_user)
-    question = (
-        db.query(Question)
-        .filter(
-            Question.id == question_id,
-            Question.interview_id == interview_id,
-        )
-        .first()
-    )
-    if not question:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Question not found",
-        )
-    return question
-
-
-@router.post("/", response_model=QuestionResponse, status_code=status.HTTP_201_CREATED)
-def create_question(
-    interview_id: int,
-    question_data: QuestionCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    get_owned_interview(interview_id, db, current_user)
-
+@router.post("", response_model=QuestionDetail, status_code=status.HTTP_201_CREATED)
+def create_question(interview_id: int, payload: QuestionCreate, user: CurrentUser, db: DbSession):
+    interview = svc.get_owned_interview(db, user, interview_id)
     question = Question(
-        interview_id=interview_id,
-        content=question_data.content,
-        order=question_data.order,
+        interview_id=interview.id,
+        content=payload.content,
+        order=payload.order or svc.next_order(db, interview.id),
     )
     db.add(question)
     db.commit()
     db.refresh(question)
-    return question
+    return svc.question_detail(question)
 
 
 @router.post(
     "/generate",
-    response_model=list[QuestionResponse],
+    response_model=list[QuestionDetail],
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ai_rate_limit)],
 )
-async def generate_questions(
-    interview_id: int,
-    payload: QuestionGenerateRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+def generate_questions(
+    interview_id: int, payload: QuestionGenerateRequest, user: CurrentUser, db: DbSession
 ):
-    interview = get_owned_interview(interview_id, db, current_user)
-
-    try:
-        questions = await generate_questions_for_interview(
-            db,
-            interview_id=interview.id,
-            role=payload.role,
-            topic=payload.topic,
-            count=payload.count,
-            difficulty=payload.difficulty,
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"AI question generation failed: {exc}",
-        ) from exc
-
-    if interview.status == "pending":
-        interview.status = "in_progress"
-        db.commit()
-
-    return questions
-
-
-@router.get("/", response_model=list[QuestionResponse])
-def list_questions(
-    interview_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    get_owned_interview(interview_id, db, current_user)
-    return (
-        db.query(Question)
-        .filter(Question.interview_id == interview_id)
-        .order_by(Question.order.asc())
-        .all()
+    interview = svc.get_owned_interview(db, user, interview_id)
+    questions = svc.generate_questions(
+        db,
+        interview,
+        count=payload.count,
+        role=payload.role,
+        topic=payload.topic,
+        difficulty=payload.difficulty,
     )
+    svc.mark_started(interview)
+    db.commit()
+    return [svc.question_detail(q) for q in questions]
 
 
-@router.get("/{question_id}", response_model=QuestionResponse)
-def get_question(
-    interview_id: int,
-    question_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    return get_owned_question(interview_id, question_id, db, current_user)
-
-
-@router.patch("/{question_id}", response_model=QuestionResponse)
+@router.patch("/{question_id}", response_model=QuestionDetail)
 def update_question(
-    interview_id: int,
-    question_id: int,
-    question_data: QuestionUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    interview_id: int, question_id: int, payload: QuestionUpdate, user: CurrentUser, db: DbSession
 ):
-    question = get_owned_question(interview_id, question_id, db, current_user)
-    updates = question_data.model_dump(exclude_unset=True)
-
+    question = svc.get_owned_question(db, user, interview_id, question_id)
+    updates = payload.model_dump(exclude_unset=True, exclude_none=True)
+    if "content" in updates and updates["content"] != question.content and question.answer:
+        # The old feedback no longer matches the question.
+        if question.answer.feedback:
+            db.delete(question.answer.feedback)
+            question.answer.feedback = None
     for field, value in updates.items():
         setattr(question, field, value)
-
     db.commit()
-    db.refresh(question)
-    return question
+    return svc.question_detail(question)
 
 
 @router.delete("/{question_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_question(
-    interview_id: int,
-    question_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    question = get_owned_question(interview_id, question_id, db, current_user)
+def delete_question(interview_id: int, question_id: int, user: CurrentUser, db: DbSession) -> None:
+    question = svc.get_owned_question(db, user, interview_id, question_id)
     db.delete(question)
+    db.flush()
+    svc.renumber_questions(db, interview_id)
     db.commit()
+
+
+@router.put("/{question_id}/answer", response_model=QuestionDetail)
+def upsert_answer(
+    interview_id: int, question_id: int, payload: AnswerUpsert, user: CurrentUser, db: DbSession
+):
+    question = svc.get_owned_question(db, user, interview_id, question_id)
+    answer = question.answer
+    if answer is None:
+        answer = Answer(question_id=question.id, content=payload.content)
+        db.add(answer)
+        question.answer = answer
+    elif answer.content != payload.content:
+        answer.content = payload.content
+        if answer.feedback is not None:
+            db.delete(answer.feedback)  # stale: re-evaluate the new answer
+            answer.feedback = None
+    svc.mark_started(question.interview)
+    db.commit()
+    db.refresh(question)
+    return svc.question_detail(question)
+
+
+@router.delete("/{question_id}/answer", status_code=status.HTTP_204_NO_CONTENT)
+def delete_answer(interview_id: int, question_id: int, user: CurrentUser, db: DbSession) -> None:
+    question = svc.get_owned_question(db, user, interview_id, question_id)
+    if question.answer is not None:
+        db.delete(question.answer)
+        db.commit()
+
+
+@router.post(
+    "/{question_id}/evaluate",
+    response_model=QuestionDetail,
+    dependencies=[Depends(ai_rate_limit)],
+)
+def evaluate(interview_id: int, question_id: int, user: CurrentUser, db: DbSession):
+    question = svc.get_owned_question(db, user, interview_id, question_id)
+    svc.evaluate_answer(db, question)
+    db.commit()
+    return svc.question_detail(question)
