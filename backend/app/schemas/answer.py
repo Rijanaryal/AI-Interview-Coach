@@ -1,21 +1,17 @@
+from __future__ import annotations
+
 from datetime import datetime
 
-from pydantic import BaseModel
+from app.schemas.common import AnswerText, APIModel, InputModel
 
 
-class AnswerCreate(BaseModel):
-    content: str
+class AnswerUpsert(InputModel):
+    content: AnswerText
 
 
-class AnswerUpdate(BaseModel):
-    content: str | None = None
-
-
-class AnswerResponse(BaseModel):
+class AnswerResponse(APIModel):
     id: int
     question_id: int
     content: str
     created_at: datetime
-
-    class Config:
-        from_attributes = True
+    updated_at: datetime | None = None

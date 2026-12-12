@@ -1,46 +1,73 @@
-import sys
-from pathlib import Path
+from __future__ import annotations
 
-# Ensure `backend/` is on sys.path when running `fastapi dev main.py` from `app/`
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-from app.core.database import db_connection
-from app.api.answers import router as answers_router
-from app.api.auth import router as auth_router
-from app.api.feedback import evaluate_router, router as feedback_router
-from app.api.interviews import router as interviews_router
-from app.api.questions import router as questions_router
-from app.api.users import router as users_router
+from fastapi.middleware.gzip import GZipMiddleware
+
+from app.api import health
+from app.api.router import api_router
+from app.core.config import settings
+from app.core.database import check_database, engine
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
+
+configure_logging(settings.LOG_LEVEL, json_logs=settings.is_production)
+logger = logging.getLogger("app")
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    db_connection()
+async def lifespan(_: FastAPI):
+    logger.info(
+        "Starting %s (env=%s, ai_provider=%s)",
+        settings.APP_NAME,
+        settings.ENVIRONMENT,
+        settings.AI_PROVIDER,
+    )
+    if not check_database():
+        logger.error("Database is not reachable at startup")
     yield
+    engine.dispose()
+    logger.info("Shutdown complete")
 
-app = FastAPI(lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title=settings.APP_NAME,
+        version="1.0.0",
+        lifespan=lifespan,
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
+    )
 
-app.include_router(auth_router)
-app.include_router(users_router)
-app.include_router(interviews_router)
-app.include_router(questions_router)
-app.include_router(answers_router)
-app.include_router(feedback_router)
-app.include_router(evaluate_router)
+    # Order: last added runs first. Request context wraps everything so even
+    # CORS/GZip responses get a request id and security headers.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
+        max_age=600,
+    )
+    app.add_middleware(RequestContextMiddleware, hsts=settings.is_production)
 
-@app.get("/")
-def home():
-    return {"message": "API running"}
+    register_exception_handlers(app)
+
+    app.include_router(health.router)
+    app.include_router(api_router, prefix=settings.API_PREFIX)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> dict[str, str]:
+        return {"name": settings.APP_NAME, "status": "ok"}
+
+    return app
+
+
+app = create_app()

@@ -5,9 +5,4 @@ from app.services.ai_service import (
     get_ai_service,
 )
 
-__all__ = [
-    "AIService",
-    "GeneratedQuestion",
-    "EvaluationResult",
-    "get_ai_service",
-]
+__all__ = ["AIService", "GeneratedQuestion", "EvaluationResult", "get_ai_service"]

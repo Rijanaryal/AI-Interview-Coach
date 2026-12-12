@@ -1,69 +1,98 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-from app.core.config import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
-    ALGORITHM,
-    SECRET_KEY,
-)
-from app.core.database import get_db
-from app.models.user import User
+from app.core.config import settings
 
-ph = PasswordHasher()
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+_hasher = PasswordHasher()
+
+# Pre-computed hash used to keep login timing constant when the email is unknown.
+_DUMMY_HASH = _hasher.hash("timing-safety-dummy-password")
 
 
 def hash_password(password: str) -> str:
-    return ph.hash(password)
+    return _hasher.hash(password)
 
 
-def verify_password(password_hash: str, password: str) -> bool:
+def verify_password(password_hash: str | None, password: str) -> bool:
     try:
-        return ph.verify(password_hash, password)
-    except VerifyMismatchError:
-        return False
-    except Exception:
+        return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
 
 
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    if not SECRET_KEY:
-        raise RuntimeError("SECRET_KEY is not configured")
-
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (
-        expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-
-def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
-) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
+def needs_rehash(password_hash: str) -> bool:
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise credentials_exception
-        user_id = int(user_id)
-    except (jwt.PyJWTError, ValueError, TypeError):
-        raise credentials_exception
+        return _hasher.check_needs_rehash(password_hash)
+    except InvalidHashError:
+        return False
 
-    user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
-        raise credentials_exception
-    return user
+
+def create_access_token(
+    subject: str | int,
+    expires_delta: timedelta | None = None,
+    password_version: int = 0,
+) -> tuple[str, int]:
+    """Return (token, expires_in_seconds)."""
+    lifetime = expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(subject),
+        "iat": now,
+        "nbf": now,
+        "exp": now + lifetime,
+        "iss": settings.JWT_ISSUER,
+        "type": "access",
+        "pv": password_version,
+    }
+    token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return token, int(lifetime.total_seconds())
+
+
+@dataclass(frozen=True)
+class AccessTokenClaims:
+    user_id: int
+    issued_at: datetime
+    password_version: int
+
+
+def decode_access_token(token: str) -> AccessTokenClaims | None:
+    """Return claims from a valid access token, else None."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            issuer=settings.JWT_ISSUER,
+            options={"require": ["exp", "sub", "iat"]},
+        )
+    except jwt.PyJWTError:
+        return None
+    if payload.get("type") != "access":
+        return None
+    try:
+        user_id = int(payload["sub"])
+        issued = payload["iat"]
+        if isinstance(issued, datetime):
+            issued_at = issued if issued.tzinfo else issued.replace(tzinfo=timezone.utc)
+        else:
+            issued_at = datetime.fromtimestamp(int(issued), tz=timezone.utc)
+        password_version = int(payload.get("pv", 0))
+    except (TypeError, ValueError, OSError, OverflowError):
+        return None
+    return AccessTokenClaims(user_id=user_id, issued_at=issued_at, password_version=password_version)
+
+
+def hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def reset_token_matches(token: str, token_hash: str) -> bool:
+    return hmac.compare_digest(hash_reset_token(token), token_hash)

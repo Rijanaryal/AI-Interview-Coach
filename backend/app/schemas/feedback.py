@@ -1,23 +1,11 @@
+from __future__ import annotations
+
 from datetime import datetime
 
-from pydantic import BaseModel
+from app.schemas.common import APIModel
 
 
-class FeedbackCreate(BaseModel):
-    content: str
-    score: int | None = None
-    strengths: str | None = None
-    improvements: str | None = None
-
-
-class FeedbackUpdate(BaseModel):
-    content: str | None = None
-    score: int | None = None
-    strengths: str | None = None
-    improvements: str | None = None
-
-
-class FeedbackResponse(BaseModel):
+class FeedbackResponse(APIModel):
     id: int
     answer_id: int
     content: str
@@ -25,6 +13,4 @@ class FeedbackResponse(BaseModel):
     strengths: str | None
     improvements: str | None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
+    updated_at: datetime | None = None

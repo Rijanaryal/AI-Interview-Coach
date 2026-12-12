@@ -1,28 +1,39 @@
-from pydantic import BaseModel, Field
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import Field
+
+from app.schemas.answer import AnswerResponse
+from app.schemas.common import APIModel, Difficulty, InputModel, QuestionText, Title, Topic
+from app.schemas.feedback import FeedbackResponse
 
 
-class QuestionCreate(BaseModel):
-    content: str
-    order: int
+class QuestionCreate(InputModel):
+    content: QuestionText
+    order: int | None = Field(default=None, ge=1)
 
 
-class QuestionGenerateRequest(BaseModel):
-    role: str
-    topic: str | None = None
+class QuestionGenerateRequest(InputModel):
+    role: Title | None = None
+    topic: Topic | None = None
     count: int = Field(default=5, ge=1, le=10)
-    difficulty: str = "medium"
+    difficulty: Difficulty | None = None
 
 
-class QuestionUpdate(BaseModel):
-    content: str | None = None
-    order: int | None = None
+class QuestionUpdate(InputModel):
+    content: QuestionText | None = None
+    order: int | None = Field(default=None, ge=1)
 
 
-class QuestionResponse(BaseModel):
+class QuestionResponse(APIModel):
     id: int
     interview_id: int
     content: str
     order: int
+    created_at: datetime | None = None
 
-    class Config:
-        from_attributes = True
+
+class QuestionDetail(QuestionResponse):
+    answer: AnswerResponse | None = None
+    feedback: FeedbackResponse | None = None
