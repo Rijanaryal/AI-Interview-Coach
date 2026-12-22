@@ -6,6 +6,17 @@ import { toBullets } from "@/lib/utils";
 export function FeedbackPanel({ feedback }: { feedback: Feedback }) {
   const strengths = toBullets(feedback.strengths);
   const improvements = toBullets(feedback.improvements);
+  if (/^(Your answer was \d+ words long\.|Practice mode counted )/.test(feedback.content)) {
+    return (
+      <section className="rounded-2xl border border-line bg-surface p-5">
+        <h4 className="font-semibold">Practice feedback only</h4>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          This score was based on word count. Choose Re-evaluate to request a
+          detailed review of your saved answer once Groq is connected.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section aria-label="AI feedback" className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
@@ -19,7 +30,7 @@ export function FeedbackPanel({ feedback }: { feedback: Feedback }) {
           <p className="mt-1.5 leading-relaxed text-muted">{feedback.content}</p>
         </div>
       </div>
-      <div className="grid gap-px bg-line md:grid-cols-2">
+      <div className="grid gap-px bg-line">
         <FeedbackList
           title="What worked"
           icon={<IconCheck size={14} />}
@@ -59,14 +70,13 @@ function FeedbackList({
         {title}
       </h4>
       {items.length ? (
-        <ul className="mt-3 space-y-2.5">
+        <ol className="mt-3 list-decimal space-y-3 pl-6 marker:font-semibold">
           {items.map((item, i) => (
-            <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-muted">
-              <span className="mt-2 size-1 shrink-0 rounded-full bg-line-strong" />
+            <li key={i} className="pl-1 text-sm leading-relaxed text-muted wrap-anywhere">
               {item}
             </li>
           ))}
-        </ul>
+        </ol>
       ) : (
         <p className="mt-3 text-sm text-subtle">{empty}</p>
       )}

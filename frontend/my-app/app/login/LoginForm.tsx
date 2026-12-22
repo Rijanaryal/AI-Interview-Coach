@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { AuthLayout } from "@/components/AuthLayout";
+import { LampAuthLayout } from "@/components/LampAuthLayout";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Field";
@@ -16,7 +16,9 @@ function safeNext(value: string | null) {
 
 export default function LoginForm() {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const registered = params.get("registered") === "1";
   const { login } = useRedirectIfAuthenticated(next);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,8 +39,9 @@ export default function LoginForm() {
   }
 
   return (
-    <AuthLayout
-      title="Welcome back"
+    <LampAuthLayout
+      tapLabel={registered ? "Continue to login" : "Tap to log in"}
+      title={registered ? "Account created" : "Welcome back"}
       subtitle="Log in to continue your practice."
       footer={
         <>
@@ -59,7 +62,6 @@ export default function LoginForm() {
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
           required
-          autoFocus
         />
         <Input
           label="Password"
@@ -78,6 +80,6 @@ export default function LoginForm() {
           Log in
         </Button>
       </form>
-    </AuthLayout>
+    </LampAuthLayout>
   );
 }

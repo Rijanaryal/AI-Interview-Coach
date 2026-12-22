@@ -50,10 +50,27 @@ Judge relevance, clarity, structure, technical correctness, use of concrete
 examples and completeness. Be specific; quote or reference the answer.
 If the answer is empty, off-topic or nonsense, give a low score.
 
+Explain the score in plain English. Identify the main point the question tests,
+what the candidate demonstrated and the most important gap, if any.
+Give 2-4 distinct strengths when supported. For each, cite a specific detail
+and explain why it helps. Use fewer or none when evidence is limited.
+Give 4-6 practical next steps in priority order even for a brief answer.
+Teach the missing concept directly instead of saying "add more detail".
+Each should identify a specific
+gap or opportunity and show exactly what to add, correct or rephrase.
+For technical answers, explain corrections and give a relevant example or edge
+case. For experience questions, focus on personal decisions and outcomes.
+End with a complete example answer of 3-5 sentences that the candidate can
+practice aloud. Begin this last item with "Example answer". Use placeholders for
+unknown details. Never invent achievements or force criticism of a good answer.
+For a strong answer, suggest optional refinements or follow-up practice.
+Keep other points to one or two sentences. Avoid repetition, generic praise,
+Markdown, numbering and bullet prefixes. Use a separate JSON string per point.
+
 Respond with JSON only:
 {{
-  "content": "2-4 sentence overall assessment",
+  "content": "A 70-110 word assessment of the actual answer explaining the score, evidence and main takeaway",
   "score": <integer 0-10>,
-  "strengths": "bullet list using '- ' prefixes",
-  "improvements": "bullet list using '- ' prefixes with actionable advice"
+  "strengths": ["Specific observation and why it worked"],
+  "improvements": ["Highest priority correction", "Explanation", "Concrete example", "Further refinement", "Example answer"]
 }}"""

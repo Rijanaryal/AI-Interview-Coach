@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
@@ -51,7 +51,8 @@ export default function SettingsPage() {
       await api.changePassword({ current_password: current, new_password: next });
       setCurrent("");
       setNext("");
-      toast.success("Password changed.");
+      toast.success("Password changed. Please log in again.");
+      logout();
     } catch (err) {
       setPwError(errorMessage(err));
     } finally {
@@ -74,14 +75,22 @@ export default function SettingsPage() {
   if (!user) return null;
 
   return (
-    <div className="mx-auto max-w-2xl animate-rise">
-      <h1 className="font-display text-4xl tracking-tight">Settings</h1>
-      <p className="mt-1 text-muted">
-        {user.email}
-        {user.created_at ? ` · Member since ${formatDate(user.created_at)}` : ""}
-      </p>
-
-      <Section title="Profile" description="How you appear in the app.">
+    <div className="grid animate-rise items-start gap-7 lg:grid-cols-[1fr_1.8fr] lg:gap-12">
+      <div className="min-w-0 lg:sticky lg:top-32">
+        <p className="studio-label">Your account</p>
+        <h1 className="mt-3 font-display text-5xl tracking-tight">Settings</h1>
+        <div className="mt-6 rounded-3xl border border-white bg-gradient-to-br from-white to-indigo-50 p-6 shadow-card">
+          <div className="grid size-14 place-items-center rounded-full bg-accent font-display text-2xl text-white">
+            {user.name.slice(0, 1).toUpperCase()}
+          </div>
+          <h2 className="mt-4 text-xl font-semibold wrap-anywhere">{user.name}</h2>
+          <p className="text-muted wrap-anywhere">{user.email}</p>
+          {user.created_at && <p className="mt-2 text-sm text-subtle">Member since {formatDate(user.created_at)}</p>}
+          <ButtonLink href="/dashboard" className="mt-5 rounded-full">Back to interview</ButtonLink>
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-5">
+      <Section title="Display name" description="This is the name you’ll see on your dashboard.">
         <form onSubmit={saveName} className="grid gap-4">
           <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
           <div className="flex justify-end">
@@ -92,7 +101,7 @@ export default function SettingsPage() {
         </form>
       </Section>
 
-      <Section title="Password" description="Use at least 8 characters with a letter and a number.">
+      <Section title="Change password" description="Use at least 8 characters with a letter and a number. You’ll need to log in again.">
         <form onSubmit={changePassword} className="grid gap-4">
           <Input
             label="Current password"
@@ -119,17 +128,18 @@ export default function SettingsPage() {
         </form>
       </Section>
 
-      <Section title="Danger zone" description="Permanently delete your account and all interview data." danger>
+      <Section title="Delete account" description="Permanently remove your profile and saved interviews. Support messages are stored separately." danger>
         <Button variant="danger" onClick={() => setDeleting(true)}>
           Delete account
         </Button>
       </Section>
+      </div>
 
       <Modal
         open={deleting}
         onClose={() => !deleteBusy && setDeleting(false)}
         title="Delete your account?"
-        description="This permanently removes your account, interviews, answers and feedback. It cannot be undone."
+        description="This permanently removes your account, interviews, answers and AI feedback. It cannot be undone."
         size="sm"
         footer={
           <>
@@ -165,8 +175,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <Card className={`mt-8 p-6 ${danger ? "border-danger/30" : ""}`}>
-      <h2 className={`text-lg font-semibold ${danger ? "text-danger" : ""}`}>{title}</h2>
+    <Card className={`p-5 sm:p-7 ${danger ? "border-danger/30" : ""}`}>
+      <h2 className={`font-display text-2xl tracking-tight ${danger ? "text-danger" : ""}`}>{title}</h2>
       <p className="mt-0.5 mb-5 text-sm text-muted">{description}</p>
       {children}
     </Card>

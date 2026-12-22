@@ -2,7 +2,7 @@ import pytest
 
 from app.core.errors import AIServiceError
 from app.services.ai_service import StubAIService, parse_json
-from tests.conftest import API, register
+from tests.conftest import API, register_and_login
 
 
 def create(client, auth, **kwargs):
@@ -104,8 +104,7 @@ def test_manual_question_and_renumber_on_delete(client, auth):
 
 def test_other_users_cannot_access(client, auth):
     interview = create(client, auth)
-    other = register(client, email="eve@example.com")
-    headers = {"Authorization": f"Bearer {other['access_token']}"}
+    headers = register_and_login(client, email="eve@example.com")
     assert client.get(f"{API}/interviews/{interview['id']}", headers=headers).status_code == 404
     qid = interview["questions"][0]["id"]
     res = client.put(f"{API}/interviews/{interview['id']}/questions/{qid}/answer",

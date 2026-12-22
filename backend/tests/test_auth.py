@@ -1,11 +1,11 @@
 from tests.conftest import API, register
 
 
-def test_register_returns_token_and_user(client):
+def test_register_creates_user_without_logging_in(client):
     data = register(client, email="Ada@Example.com")
-    assert data["token_type"] == "bearer"
-    assert data["user"]["email"] == "ada@example.com"
-    assert data["expires_in"] > 0
+    assert data["email"] == "ada@example.com"
+    assert "access_token" not in data
+    assert client.get(f"{API}/users/me").status_code == 401
 
 
 def test_duplicate_email_is_rejected_case_insensitively(client):
@@ -27,6 +27,9 @@ def test_login_success_and_failure(client):
     register(client)
     ok = client.post(f"{API}/auth/login", data={"username": "ADA@example.com", "password": "secret123"})
     assert ok.status_code == 200
+    assert ok.json()["token_type"] == "bearer"
+    assert ok.json()["expires_in"] > 0
+    assert ok.json()["access_token"]
     bad = client.post(f"{API}/auth/login", data={"username": "ada@example.com", "password": "wrong123"})
     assert bad.status_code == 401
     assert bad.json()["code"] == "invalid_credentials"

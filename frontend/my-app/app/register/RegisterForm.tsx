@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { AuthLayout } from "@/components/AuthLayout";
+import { LampAuthLayout } from "@/components/LampAuthLayout";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Field";
@@ -41,7 +41,7 @@ export default function RegisterForm() {
     setLoading(true);
     try {
       await register(name.trim(), email.trim(), password);
-      router.replace("/dashboard");
+      router.replace("/login?registered=1");
     } catch (err) {
       setError(errorMessage(err, "Registration failed."));
       setLoading(false);
@@ -56,7 +56,8 @@ export default function RegisterForm() {
   );
 
   return (
-    <AuthLayout
+    <LampAuthLayout
+      tapLabel="Tap to sign up"
       title="Create your account"
       subtitle="Start practicing in under a minute."
       footer={
@@ -77,7 +78,6 @@ export default function RegisterForm() {
           onChange={(e) => setName(e.target.value)}
           maxLength={100}
           required
-          autoFocus
         />
         <Input
           label="Email"
@@ -108,6 +108,6 @@ export default function RegisterForm() {
           Create account
         </Button>
       </form>
-    </AuthLayout>
+    </LampAuthLayout>
   );
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 50">
+  <title>Antarवार्ता</title>
+  <defs>
+    <linearGradient id="fold" x1="0" y1="0" x2=".6" y2="1">
+      <stop stop-color="#8bbaff"/>
+      <stop offset=".52" stop-color="#4d79ff"/>
+      <stop offset="1" stop-color="#2840d3"/>
+    </linearGradient>
+    <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#2833b7"/>
+      <stop offset="1" stop-color="#6651ed"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#ridge)" d="M21 6q5-9 10 0l19 35H39L22 12Z"/>
+  <path fill="url(#fold)" d="M2 41 21 6q5-9 10 0l2 4q-4-3-7 3L12 41Z"/>
+  <path fill="#ff8549" d="M18 35l5-9h18l5 9H30l-12 12 4-12Z"/>
+  <path fill="#bd4625" d="M41 26h-8l3 5 10 4Z" opacity=".55"/>
+</svg>

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import AuthSkeleton from "@/components/AuthSkeleton";
 import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<AuthSkeleton />}>
       <LoginForm />
     </Suspense>
   );

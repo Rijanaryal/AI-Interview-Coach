@@ -50,7 +50,9 @@ The backend container runs migrations on start (`RUN_MIGRATIONS=false` to skip).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/auth/register`, `/auth/login` | Create account / log in (returns token + user) |
+| POST | `/auth/register` | Create an account (returns user details) |
+| POST | `/auth/login` | Log in (returns token + user) |
+| POST | `/support` | Submit feedback or a report and receive a reference number |
 | POST | `/auth/forgot-password`, `/auth/reset-password` | Request a reset link / set a new password |
 | GET/PATCH/DELETE | `/users/me` | Profile; `POST /users/me/password` to change password |
 | GET/POST | `/interviews` | List (paginated, `status`, `q` filters) / create (optionally generating questions) |
@@ -61,6 +63,22 @@ The backend container runs migrations on start (`RUN_MIGRATIONS=false` to skip).
 | POST | `/interviews/{id}/questions/{qid}/evaluate` | Get or refresh AI feedback |
 
 Errors are always `{"detail": str, "code": str, "request_id": str}`.
+
+## Reviewing feedback and reports
+
+The footer forms accept guest and signed-in submissions. The API stores them in
+`support_messages` without attaching an account ID. Staff with database access
+can review the latest submissions using this query. Contact emails are optional.
+
+```sql
+SELECT created_at, kind, reference, message, email
+FROM support_messages
+ORDER BY created_at DESC
+LIMIT 50;
+```
+
+There is no public read endpoint or automatic email notification. Treat submissions
+as private. Account deletion does not remove support messages.
 
 ## Production notes
 

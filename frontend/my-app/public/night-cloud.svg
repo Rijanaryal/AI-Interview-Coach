@@ -1,0 +1,9 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 110">
+  <defs>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#96b9ff" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#7798ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#mist)" d="M2 100Q4 66 41 65Q46 33 78 40C87-9 168-11 176 50Q211 43 216 75Q236 78 238 100Z"/>
+</svg>

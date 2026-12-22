@@ -15,7 +15,7 @@ export function InterviewCard({ interview, onDelete }: { interview: InterviewSum
   return (
     <Link
       href={`/interviews/${interview.id}`}
-      className="group flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop focus-visible:-translate-y-0.5"
+      className="group flex flex-col rounded-2xl border border-white bg-linear-to-br from-white via-white to-indigo-50 p-5 shadow-card transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-pop focus-visible:-translate-y-0.5"
     >
       <div className="flex items-start justify-between gap-3">
         <StatusBadge status={interview.status} />
@@ -31,9 +31,9 @@ export function InterviewCard({ interview, onDelete }: { interview: InterviewSum
           />
         </div>
       </div>
-      <h3 className="mt-3 line-clamp-2 font-display text-xl leading-snug tracking-tight">{interview.title}</h3>
+      <h3 className="mt-3 line-clamp-2 font-display text-2xl leading-snug tracking-tight text-indigo-950 group-hover:text-accent">{interview.title}</h3>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {interview.role && interview.role !== interview.title ? <Badge>{interview.role}</Badge> : null}
+        {interview.role && interview.role !== interview.title ? <Badge tone="accent" className="max-w-full truncate">{interview.role}</Badge> : null}
         <Badge>{DIFFICULTY[interview.difficulty] ?? interview.difficulty}</Badge>
         {interview.topic ? <Badge className="max-w-full truncate">{interview.topic}</Badge> : null}
       </div>

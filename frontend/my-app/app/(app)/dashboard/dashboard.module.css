@@ -1,0 +1,52 @@
+.welcome {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 52% 130%, #1485e5 0%, transparent 53%),
+    linear-gradient(110deg, #182478, #304ee0 48%, #6535c5);
+  box-shadow: 0 12px 30px -12px #303aaf70;
+}
+
+.welcome::before, .welcome::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 62%;
+  height: 160%;
+  border-radius: 50%;
+  border: 1px solid #ffffff42;
+  background: linear-gradient(140deg, #ffffff15, transparent 65%);
+  transform: rotate(-19deg);
+  left: 26%;
+  top: -45%;
+}
+
+.welcome::after {
+  left: 38%;
+  top: -18%;
+  transform: rotate(16deg);
+}
+
+.welcome .create {
+  color: #2737aa;
+  border-color: white;
+  box-shadow: 0 5px 14px #17185840;
+}
+
+.welcome button:focus-visible { outline-color: white; }
+
+.blue { --accent: #234cbe; --tint: #d7e6ff; --bright: #497dff; }
+.teal { --accent: #006d60; --tint: #c1f4e9; --bright: #0db79b; }
+.violet { --accent: #682aba; --tint: #e9dbff; --bright: #a067f8; }
+.orange { --accent: #af4210; --tint: #ffe3ca; --bright: #ff9148; }
+
+.stat {
+  color: var(--accent);
+  background: linear-gradient(115deg, white 3%, var(--tint));
+}
+
+.icon {
+  background: linear-gradient(145deg, var(--bright), var(--accent));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 19%, transparent);
+}

@@ -180,8 +180,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 // --- endpoints -----------------------------------------------------------------
 
 export const api = {
+  submitSupport: (input: { kind: "feedback" | "report"; message: string; email?: string }) =>
+    request<{ reference: string }>("/support", { method: "POST", json: input, auth: false }),
+
   register: (input: { name: string; email: string; password: string }) =>
-    request<AuthResponse>("/auth/register", { method: "POST", json: input, auth: false }),
+    request<User>("/auth/register", { method: "POST", json: input, auth: false }),
 
   login: (input: { email: string; password: string }) =>
     request<AuthResponse>("/auth/login", {

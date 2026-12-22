@@ -36,8 +36,8 @@ def _auth_response(user: User) -> AuthResponse:
     )
 
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: UserCreate, db: DbSession) -> AuthResponse:
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: UserCreate, db: DbSession) -> UserResponse:
     exists = db.scalar(select(User.id).where(func.lower(User.email) == payload.email))
     if exists:
         raise ConflictError("An account with this email already exists.", code="email_taken")
@@ -51,7 +51,7 @@ def register(payload: UserCreate, db: DbSession) -> AuthResponse:
         raise ConflictError("An account with this email already exists.", code="email_taken")
     db.refresh(user)
     logger.info("User registered", extra={"user_id": user.id})
-    return _auth_response(user)
+    return UserResponse.model_validate(user)
 
 
 @router.post("/login", response_model=AuthResponse)

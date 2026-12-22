@@ -52,7 +52,13 @@ def register(client, email="ada@example.com", password="secret123", name="Ada"):
     return res.json()
 
 
+def register_and_login(client, email="ada@example.com", password="secret123"):
+    register(client, email=email, password=password)
+    res = client.post(f"{API}/auth/login", data={"username": email, "password": password})
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
 @pytest.fixture
 def auth(client):
-    token = register(client)["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    return register_and_login(client)

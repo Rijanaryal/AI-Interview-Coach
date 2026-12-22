@@ -131,7 +131,13 @@ class AIService(ABC):
     ) -> EvaluationResult:
         async def attempt() -> EvaluationResult:
             data = await self._evaluate_raw(question=question, answer=answer, role=role)
-            return EvaluationResult.model_validate(data)
+            result = EvaluationResult.model_validate(data)
+            if self.name == "groq" and (
+                len(result.content.split()) < 35
+                or len((result.improvements or "").splitlines()) < 4
+            ):
+                raise ValueError("Incomplete coaching feedback")
+            return result
 
         return await self._run("answer evaluation", attempt)
 
@@ -192,20 +198,17 @@ class StubAIService(AIService):
         score = min(10, max(1, words // 15 + 2))
         return {
             "content": (
-                f"Your answer was {words} words long. "
-                + (
-                    "It covers the question with reasonable depth."
-                    if words >= 80
-                    else "It would benefit from more depth and a concrete example."
-                )
+                f"Practice mode counted {words} words. The score reflects length only. "
+                "Use the checklist below to review your answer for accuracy and relevance."
             ),
             "score": score,
-            "strengths": "Clear attempt and relevant direction."
-            if words >= 20
-            else "You started answering the question.",
-            "improvements": "Use the STAR structure (Situation, Task, Action, Result) and quantify impact."
-            if words < 80
-            else "Tighten the narrative and highlight measurable impact.",
+            "strengths": "Practice mode cannot assess specific strengths.",
+            "improvements": [
+                "Start with one sentence that directly answers the question.",
+                "Add a concrete example that shows how you applied the idea.",
+                "Explain why you chose that approach and what trade-off you considered.",
+                "Close with the outcome or how you would verify your solution.",
+            ],
         }
 
 
@@ -215,6 +218,10 @@ def get_ai_service() -> AIService:
     provider = settings.AI_PROVIDER
     if provider == "stub":
         return StubAIService()
+    if provider == "groq":
+        from app.services.providers.openai_provider import GroqService
+
+        return GroqService(api_key=settings.GROQ_API_KEY or "", model=settings.GROQ_MODEL)
     if provider == "openai":
         from app.services.providers.openai_provider import OpenAIService
 

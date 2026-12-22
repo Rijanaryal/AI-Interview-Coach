@@ -10,11 +10,12 @@ from app.services.ai_service import AIService, parse_json
 
 class OpenAIService(AIService):
     name = "openai"
+    base_url: str | None = None
 
     def __init__(self, *, api_key: str, model: str, **kwargs) -> None:
         super().__init__(**kwargs)
         # Retries are handled by AIService; disable the SDK's own to avoid multiplying them.
-        self.client = AsyncOpenAI(api_key=api_key, max_retries=0)
+        self.client = AsyncOpenAI(api_key=api_key, base_url=self.base_url, max_retries=0)
         self.model = model
 
     async def _complete(self, *, system: str, prompt: str, temperature: float) -> dict:
@@ -42,3 +43,8 @@ class OpenAIService(AIService):
             prompt=prompts.evaluate_prompt(question=question, answer=answer, role=role),
             temperature=0.3,
         )
+
+
+class GroqService(OpenAIService):
+    name = "groq"
+    base_url = "https://api.groq.com/openai/v1"

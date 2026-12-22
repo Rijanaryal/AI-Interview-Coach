@@ -64,7 +64,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_AI_PER_MINUTE: int = 20
 
     # --- AI ------------------------------------------------------------------
-    AI_PROVIDER: Literal["stub", "openai", "gemini"] = "stub"
+    AI_PROVIDER: Literal["stub", "openai", "gemini", "groq", "auto"] = "auto"
+    GROQ_API_KEY: str | None = None
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     AI_API_KEY: str | None = None
     AI_MODEL: str = "gemini-3.8-flash"
     AI_TIMEOUT_SECONDS: float = Field(default=45.0, gt=0)
@@ -101,7 +103,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_production(self) -> "Settings":
-        if self.AI_PROVIDER != "stub" and not self.AI_API_KEY:
+        if self.AI_PROVIDER == "auto":
+            self.AI_PROVIDER = "groq" if self.GROQ_API_KEY else "stub"
+        if self.AI_PROVIDER == "groq" and not self.GROQ_API_KEY:
+            raise ValueError("GROQ_API_KEY is required for Groq")
+        if self.AI_PROVIDER in ("openai", "gemini") and not self.AI_API_KEY:
             raise ValueError(f"AI_API_KEY is required when AI_PROVIDER={self.AI_PROVIDER}")
         if self.is_production:
             if len(self.SECRET_KEY) < 32:

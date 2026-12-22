@@ -4,12 +4,15 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.core.database import check_database
+from app.core.config import settings
 
 router = APIRouter(prefix="/health", tags=["health"])
 
 
 @router.get("/live")
 def live() -> dict[str, str]:
+    if settings.ENVIRONMENT == "development":
+        return {"status": "ok", "ai_provider": settings.AI_PROVIDER}
     return {"status": "ok"}
 
 
